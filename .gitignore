@@ -1,0 +1,22 @@
+# Secrets and customer data
+.env
+.env.*
+!.env.example
+# Any JSON file at the top level: Google names a downloaded key after its project
+/*.json
+service-account*.json
+service_account*.json
+data/
+*.db
+*.db-journal
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+.DS_Store

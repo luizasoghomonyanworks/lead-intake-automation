@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brightside Studio · Start a project</title>
+<style>
+  :root { --ink: #1d2433; --muted: #5d6678; --line: #ccd2dd; --accent: #b4430f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f5f8; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 48px auto; padding: 32px; background: #fff;
+         border: 1px solid var(--line); border-radius: 10px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  p { margin: 0 0 20px; color: var(--muted); }
+  label { display: block; margin-top: 16px; font-weight: 600; }
+  small { font-weight: 400; color: var(--muted); }
+  input, textarea { width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: inherit;
+                    border: 1px solid var(--line); border-radius: 6px; }
+  textarea { min-height: 150px; resize: vertical; }
+  button { margin-top: 20px; padding: 11px 22px; font: inherit; font-weight: 600; color: #fff;
+           background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid #f0b08f; outline-offset: 1px; }
+  output { display: block; margin-top: 20px; overflow-wrap: anywhere; }
+  @media (max-width: 600px) { main { margin: 0; border: 0; border-radius: 0; padding: 24px 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tell us about your project</h1>
+  <p>Brightside Studio designs and builds websites. Write in your own words, in any language.</p>
+  <form id="form">
+    <label>Name <small>(optional)</small>
+      <input name="name" maxlength="200" autocomplete="name"></label>
+    <label>Email <small>(optional)</small>
+      <input name="email" type="email" maxlength="254" autocomplete="email"></label>
+    <label>What do you need?
+      <textarea name="message" maxlength="5000" required></textarea></label>
+    <button>Send request</button>
+  </form>
+  <output id="result"></output>
+</main>
+<script>
+  const form = document.getElementById("form");
+  const button = form.querySelector("button");
+  const result = document.getElementById("result");
+  const finished = ["done", "needs_review", "failed"];
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    result.textContent = "Sending…";
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      if (response.status === 429) throw new Error("Too many requests. Please wait a minute.");
+      if (!response.ok) throw new Error("The request was not accepted. Please check the form.");
+      const lead = await response.json();
+      form.reset();
+      button.disabled = false;
+      await follow(lead);
+    } catch (error) {
+      const offline = error instanceof TypeError;
+      result.textContent = offline ? "No connection to the server. Please try again." : error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  async function follow(lead) {
+    for (let i = 0; i < 90; i++) {
+      result.textContent = `Thank you! Your request ${lead.id} was received. Status: ${lead.status}`;
+      if (finished.includes(lead.status)) return;
+      await wait(1000);
+      const response = await fetch(`/api/leads/${lead.id}`);
+      if (response.ok) lead = await response.json();
+    }
+  }
+</script>
+</body>
+</html>
