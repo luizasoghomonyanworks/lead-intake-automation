@@ -20,8 +20,10 @@ def normalize(raw: Extraction, lead: Lead) -> Extraction:
     email = clean_email(lead.email) or clean_email(raw.email)
     missing = [text for item in raw.missing_info[:10] if (text := clean_text(item, 150))]
     if email is None and (typed := clean_text(lead.email or raw.email, 100)):
-        # The manager can often see the typo, so the text is not thrown away.
-        missing.append(f"a valid email address (got: {typed})")
+        # The manager can often see the typo, so the text is not thrown away. This note replaces
+        # the model's own wording of the same request and goes first: without it nobody can reply.
+        missing = [item for item in missing if "email" not in item.lower()]
+        missing.insert(0, f"a valid email address (got: {typed})")
     budget_min, budget_max = clean_budget(raw.budget_min, raw.budget_max)
     return Extraction(
         contact_name=clean_text(lead.name, 200) or clean_text(raw.contact_name, 200),

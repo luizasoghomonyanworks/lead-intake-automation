@@ -27,6 +27,8 @@ their facts with the record_lead tool for the sales manager.
 
 Rules:
 - Record only what the inquiry says. Never guess: use null for anything that is not stated.
+- company is a name the person wrote in the inquiry. Never build it from an email address or
+  from a description such as "a small bakery": use null and keep the description in details.
 - Write summary, details and missing_info in English, whatever the language of the inquiry.
 - Resolve relative dates ("next Friday", "by the end of next month") from <received_at>. If the
   wording is too vague for a date, set deadline to null and keep the wording in deadline_text.
@@ -55,7 +57,9 @@ LEAD_TOOL: dict[str, Any] = {
         "type": "object",
         "properties": {
             "contact_name": _nullable("string", "Name of the person."),
-            "company": _nullable("string", "Company or project of the person."),
+            "company": _nullable(
+                "string", "Company or project name as written in the inquiry; null if not named."
+            ),
             "email": _nullable("string", "Email address for the reply."),
             "phone": _nullable("string", "Phone number, with + and country code if given."),
             "service": {

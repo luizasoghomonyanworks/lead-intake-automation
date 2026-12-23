@@ -117,6 +117,12 @@ def test_broken_email_becomes_a_question():
     assert result.missing_info == ["a valid email address (got: emma@bakery)"]
 
 
+def test_broken_email_question_replaces_the_models_wording_and_goes_first():
+    raw = make_extraction(email=None, missing_info=["budget", "Valid email address", "phone"])
+    result = normalize(raw, make_lead(email="emma@bakery"))
+    assert result.missing_info == ["a valid email address (got: emma@bakery)", "budget", "phone"]
+
+
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
