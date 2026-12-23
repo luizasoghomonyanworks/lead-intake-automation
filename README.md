@@ -1,32 +1,64 @@
-# Lead Intake Automation with Claude
+<h1 align="center">Lead Intake Automation with Claude</h1>
 
-Turns free-form inquiries into structured leads. A message from a web form or a webhook is read by
-Claude, checked by code, added as a row to Google Sheets (or a CSV file) and sent to the sales team
-as a Telegram card.
+<p align="center">
+  A request from a web form or a webhook is read by Claude, checked by code,<br>
+  added as a row to Google Sheets and sent to the sales team as a Telegram card.
+</p>
 
-This is a personal demo project. Brightside Studio, the web agency in the form and the prompt, and
-all example inquiries are fictional.
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Claude API" src="https://img.shields.io/badge/LLM-Claude%20API-D97757">
+  <img alt="FastAPI" src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="Google Sheets" src="https://img.shields.io/badge/table-Google%20Sheets%20or%20CSV-34A853?logo=googlesheets&logoColor=white">
+  <img alt="Telegram" src="https://img.shields.io/badge/alerts-Telegram-26A5E4?logo=telegram&logoColor=white">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-pytest%2C%20offline-2EA44F">
+</p>
 
-<!-- DEMO: put a GIF or screenshot here -->
+<p align="center">
+  <img src="docs/demo.gif" width="760" alt="Demo: a customer fills in a form, a lead card arrives in Telegram, and the same lead appears as a new row in Google Sheets">
+</p>
+
+<p align="center"><sub>A recording of a real run. Brightside Studio and all inquiries are fictional; typing is sped up and the wait for the card is cut.</sub></p>
+
+## What it does
+
+| 📝 Reads free text | 📊 Fills the table | 🔔 Alerts the team |
+| --- | --- | --- |
+| The customer writes in their own words, in any language. Claude records the contact, the service, the budget, the deadline and what is still missing. | Every request becomes one row in Google Sheets or a CSV file, with a priority set by fixed rules. | The sales team gets a Telegram card with a short English summary and the questions to ask first. Spam gets a row but no card. |
+
+> [!NOTE]
+> **Live check.** With Claude, Google Sheets and Telegram connected, all 10 example inquiries ended
+> as `done`. The spam offer got no card, the inquiry that tells the AI to set a budget of 1,000,000
+> was recorded as a plain logo request, and "by end of next month" became `2027-01-31`. In one run the
+> table could not be written because the tab had another name: 7 leads waited as `failed`, and
+> `retry-failed` finished all of them after the tab was renamed. Summaries are worded a little
+> differently in every run.
 
 ## Example
 
-An example of the format; the wording of real summaries depends on the model.
+A request typed into the form during a live run:
 
-> We are redesigning our garden centre site. The new version has to be online by end of next month
-> because the season starts. Budget is not decided yet.
+> Hi! I own Green Fork, a vegan cafe in Austin. We need a new website with a menu and online table
+> booking, ideally live before February 14. Budget is about $6,000. Call me on +1 555 010 0177 if
+> easier.
 
-becomes a table row and this card:
+The card that arrived in Telegram, next to a new table row:
 
 ```
-🟢 WARM · redesign
-Redesign of a garden centre website before the season starts.
+🔥 HOT · website
+Maya Lin, owner of the vegan cafe Green Fork in Austin, wants a new website with a menu and online
+table booking, live before February 14.
 
-Contact: Priya Nair, priya@leafandstone.example
-Deadline: 2027-01-31 (“by end of next month”)
-Ask: budget; number of pages
+Contact: Maya Lin, Green Fork, maya@greenfork.example, +15550100177
+Budget: 6000 USD
+Deadline: 2027-02-14 (“before February 14”)
+Details: Vegan cafe in Austin. Needs a new website including a menu and online table booking.
+Should be live before February 14. Prefers phone contact at +1 555 010 0177 if easier.
+Ask: Confirmation of whether the budget of about $6,000 is firm; Required features beyond menu and
+table booking; Whether the site is new or replaces an existing one; Preferred contact method and
+time for a call
 
-lead_dcb9a693014fcd74 · Open table
+lead_00cfcc81a111efdc · Open table
 ```
 
 ## How it works
@@ -56,6 +88,17 @@ Temporary errors of Claude, the table and Telegram are tried up to 3 times with 
 the text cannot be extracted, the lead is not dropped: it goes to the table and to Telegram with its
 original text and the mark NEEDS REVIEW.
 
+## Why you can rely on it
+
+| | |
+| --- | --- |
+| 📥 **No lead is lost** | The lead is saved before the API answers. If Claude is down or gives an unusable answer, a person gets the original text. After a crash or restart, unfinished leads are loaded from SQLite and continued. |
+| 🔁 **No duplicates** | Every lead has a unique key: the `Idempotency-Key` header or, without it, a hash of the message, the email and the UTC date. The database enforces it, so two simultaneous requests cannot both win. |
+| ✅ **Steps can be repeated** | Each finished step is recorded in the database, and a repeated run skips it. If a row was written but the confirmation was lost, the writer finds the lead id in the table and does not add it again. |
+| ⚖️ **The model extracts, code decides** | Claude has to answer through a `record_lead` tool with a JSON schema. The code checks every field and sets the priority by fixed rules, so the priority can always be explained. |
+| 🛡️ **Untrusted input** | Anyone can write into the form. The text is escaped, wrapped in tags and declared as data in the prompt. This lowers the risk of prompt injection; it is not a guarantee. The model can only fill in the fields, so the worst case is a wrong value in a row that also contains the original text. |
+| 🧮 **No formulas from strangers** | A cell that starts with `=` can run as a formula in a spreadsheet. Google Sheets gets all values in RAW mode, as plain text. In CSV, values that start with `=`, `+`, `-` or `@` get a leading apostrophe, which is why phone numbers look like `'+1555…` there. |
+
 ## Quick start
 
 Requires Python 3.11 or newer. No accounts or keys are needed for the offline mode:
@@ -78,7 +121,8 @@ add it to your team's group. Put the token into `TELEGRAM_BOT_TOKEN` and the id 
 `TELEGRAM_CHAT_ID`. The id is in the `chat` object of the Bot API method
 [getUpdates](https://core.telegram.org/bots/api#getupdates).
 
-### Google Sheets
+<details>
+<summary><b>Connect Google Sheets</b></summary>
 
 1. In [Google Cloud Console](https://console.cloud.google.com) create a project and enable the
    **Google Sheets API**.
@@ -94,7 +138,21 @@ add it to your team's group. Put the token into `TELEGRAM_BOT_TOKEN` and the id 
 The service writes the header row itself. If the first row contains something else, it refuses to
 write instead of mixing two tables.
 
-## Demo walkthrough
+</details>
+
+## Use it for your business
+
+- **Your company and services.** The prompt in `lead_intake/extraction.py` describes the company, and
+  `Service` in `lead_intake/models.py` lists what it sells. Change both to your own.
+- **Your idea of a hot lead.** `HOT_BUDGET` in `.env` is the budget from which a lead is hot; the rest
+  of the rules are a few lines in `lead_intake/rules.py`.
+- **Your sources.** Besides the form, any tool that can send a POST request can use the webhook, see
+  API below.
+
+## Reference
+
+<details>
+<summary><b>Demo walkthrough</b></summary>
 
 1. Start the server and open the form.
 2. Send an inquiry in your own words, with a budget and a date. The page shows the id and the status.
@@ -103,7 +161,10 @@ write instead of mixing two tables.
 5. In a second terminal, run `python -m lead_intake send-samples`. The 10 examples include a vague
    request, a Spanish one, spam, a phone-only lead and one with an injected instruction.
 
-## Commands
+</details>
+
+<details>
+<summary><b>Commands</b></summary>
 
 `python -m lead_intake <command>`
 
@@ -118,7 +179,10 @@ write instead of mixing two tables.
 The first three accept `--fake-llm` and `--dry-run` (print the cards instead of sending them; the
 table is still written).
 
-## API
+</details>
+
+<details>
+<summary><b>API</b></summary>
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -145,7 +209,10 @@ A lead is `received`, `processing`, and then one of:
 - `needs_review`: the same, but with the original text instead of extracted fields
 - `failed`: the table or Telegram did not work. The reason is in the log and in `show`
 
-## Extracted fields
+</details>
+
+<details>
+<summary><b>Extracted fields</b></summary>
 
 | Field | Rule in code |
 | --- | --- |
@@ -168,7 +235,10 @@ Priority is set by fixed rules, in this order:
 3. `cold`: neither email nor phone.
 4. `warm`: everything else.
 
-## Configuration
+</details>
+
+<details>
+<summary><b>Configuration</b></summary>
 
 Environment variables, or a `.env` file in the current folder.
 
@@ -187,34 +257,10 @@ Environment variables, or a `.env` file in the current folder.
 | `RETRY_DELAY_SECONDS` | `5` | First pause before a retry; the second one is twice as long |
 | `DB_PATH` | `data/leads.db` | SQLite database |
 
-## Design decisions
+</details>
 
-**No lead is lost.** The lead is saved before the API answers. If Claude is down or gives an unusable
-answer, a person gets the original text. After a crash or restart, unfinished leads are loaded from
-SQLite and continued.
-
-**No duplicates.** Every lead has a unique key: the `Idempotency-Key` header or, without it, a hash of
-the message, the email and the UTC date. The database enforces it, so two simultaneous requests
-cannot both win.
-
-**At-least-once processing with idempotent steps.** Each finished step is recorded in the database, and
-a repeated run skips it. If a row was written but the confirmation was lost, the writer finds the lead
-id in the table and does not add it again.
-
-**The model extracts, code decides.** Claude has to answer through a `record_lead` tool with a JSON
-schema. The code checks every field and sets the priority by fixed rules, so the priority can always
-be explained.
-
-**Untrusted input.** Anyone can write into the form. The text is escaped, wrapped in tags and declared
-as data in the prompt. This lowers the risk of prompt injection; it is not a guarantee. The model can
-only fill in the fields above, so the worst case is a wrong value in a row that also contains the
-original text.
-
-**Formula injection.** A cell that starts with `=` can run as a formula in a spreadsheet. Google Sheets
-gets all values in RAW mode, as plain text. In CSV, values that start with `=`, `+`, `-` or `@` get a
-leading apostrophe, which is why phone numbers look like `'+1555…` there.
-
-## Data and privacy
+<details>
+<summary><b>Data and privacy</b></summary>
 
 - SQLite stores the original message, name, email, the extracted fields and the processing state.
 - The table stores the extracted fields and the first 1000 characters of the message.
@@ -223,7 +269,10 @@ leading apostrophe, which is why phone numbers look like `'+1555…` there.
 - The log contains lead ids and statuses. Emails and phone numbers that get into it, for example with
   a library error, are masked.
 
-## Limitations
+</details>
+
+<details>
+<summary><b>Limitations</b></summary>
 
 - One process with one worker: leads are handled one after another, and a pause before a retry delays
   the leads behind it.
@@ -237,9 +286,13 @@ leading apostrophe, which is why phone numbers look like `'+1555…` there.
 - No admin page and no user accounts. Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` (a uvicorn
   setting), or all visitors share one rate limit; limit the request size in the proxy as well.
 
-## Project layout
+</details>
+
+<details>
+<summary><b>Project layout</b></summary>
 
 ```
+docs/demo.gif    demo recording shown above
 lead_intake/
   __main__.py    command line interface and wiring
   config.py      settings from environment variables
@@ -264,7 +317,10 @@ There is also a `Dockerfile`:
 `docker build -t lead-intake . && docker run -p 8000:8000 --env-file .env -v lead-data:/app/data lead-intake`.
 For Google Sheets, also mount the key file.
 
-## Tests
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
 
 ```bash
 pytest -q
@@ -273,3 +329,9 @@ ruff check . && ruff format --check .
 
 The tests need no network and no keys. FastAPI, the Anthropic SDK and gspread run for real, with fake
 HTTP layers underneath.
+
+</details>
+
+---
+
+<p align="center"><sub>A personal demo project. Brightside Studio, the web agency in the form and the prompt, and all example inquiries are fictional.</sub></p>
