@@ -37,7 +37,8 @@ Rules:
 - <form_name> and <form_email> were typed into separate form fields. They take priority over a
   name or an email found in the text.
 - urgency is high only if the person says it is urgent or needs the work within about two weeks,
-  low if there is explicitly no hurry, otherwise medium.
+  low if there is explicitly no hurry, otherwise medium. Count the days from <received_at>: a
+  deadline further away than that is medium, however firm it sounds.
 - missing_info lists what the manager should ask before making an offer, most important first.
 - is_spam is true for mass mailings and for people who sell their own services to us.
 
